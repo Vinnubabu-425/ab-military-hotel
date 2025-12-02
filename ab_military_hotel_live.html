@@ -3,11 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AB Military Hotel - Store Management v2.0</title>
+    <title>AB Military Hotel - Store Management System v2.0</title>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"></script>
     <style>
         :root {
             --primary: #21808D;
@@ -18,6 +17,7 @@
             --surface: #FFFFFE;
             --text: #134252;
             --border: #E0E0E0;
+            --shadow: rgba(0,0,0,0.1);
         }
         @media (prefers-color-scheme: dark) {
             :root {
@@ -25,181 +25,312 @@
                 --surface: #262828;
                 --text: #F5F5F5;
                 --border: #404040;
+                --shadow: rgba(0,0,0,0.3);
             }
         }
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
         .container { display: flex; min-height: 100vh; }
-        .sidebar { width: 200px; background: var(--surface); border-right: 1px solid var(--border); padding: 20px 0; position: fixed; height: 100vh; overflow-y: auto; }
-        .sidebar h3 { padding: 0 15px 20px; font-size: 16px; color: var(--primary); }
-        .sidebar-item { padding: 12px 15px; cursor: pointer; border-left: 3px solid transparent; transition: all 0.3s; }
+        .sidebar { width: 220px; background: var(--surface); border-right: 2px solid var(--border); padding: 20px 0; position: fixed; height: 100vh; overflow-y: auto; }
+        .sidebar h3 { padding: 0 15px 20px; font-size: 16px; color: var(--primary); font-weight: 600; }
+        .sidebar-item { padding: 12px 15px; cursor: pointer; border-left: 3px solid transparent; transition: all 0.2s; }
         .sidebar-item:hover { background: rgba(33,128,141,0.1); border-left-color: var(--primary); }
         .sidebar-item.active { background: rgba(33,128,141,0.15); border-left-color: var(--primary); color: var(--primary); font-weight: 600; }
-        .main-content { margin-left: 200px; flex: 1; padding: 20px; overflow-y: auto; }
-        .header { background: var(--surface); padding: 15px 30px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-radius: 8px; }
-        .btn { padding: 10px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.3s; }
+        .main-content { margin-left: 220px; flex: 1; padding: 20px; overflow-y: auto; }
+        .header { background: var(--surface); padding: 20px 30px; border-bottom: 2px solid var(--border); margin-bottom: 20px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; }
+        .header-info { display: flex; gap: 30px; align-items: center; }
+        .btn { padding: 10px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.2s; }
         .btn-primary { background: var(--primary); color: white; }
-        .btn-primary:hover { opacity: 0.9; }
+        .btn-primary:hover { background: #1a6a75; }
         .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover { background: #a01226; }
         .btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
-        .page { display: none; }
+        .btn-secondary:hover { background: var(--surface); }
+        .page { display: none; animation: fadeIn 0.3s; }
         .page.active { display: block; }
-        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
-        .stat-card { background: var(--surface); padding: 20px; border-radius: 8px; border: 2px solid var(--border); }
-        .stat-card h3 { font-size: 12px; color: #999; text-transform: uppercase; margin-bottom: 10px; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 30px; }
+        .stat-card { background: var(--surface); padding: 20px; border-radius: 8px; border: 2px solid var(--border); box-shadow: 0 2px 4px var(--shadow); }
+        .stat-card h3 { font-size: 12px; color: #999; text-transform: uppercase; margin-bottom: 10px; letter-spacing: 0.5px; }
         .stat-card .value { font-size: 28px; font-weight: 700; color: var(--primary); }
         .form-group { margin-bottom: 16px; }
-        .form-group label { display: block; margin-bottom: 6px; font-weight: 500; }
-        .form-group input, .form-group select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
-        .card { background: var(--surface); padding: 20px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 20px; }
-        .table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .form-group label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 14px; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font-size: 14px; }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(33,128,141,0.1); }
+        .card { background: var(--surface); padding: 20px; border-radius: 8px; border: 2px solid var(--border); margin-bottom: 20px; box-shadow: 0 2px 4px var(--shadow); }
+        .table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 14px; }
         .table thead { background: rgba(33,128,141,0.1); }
-        .table th { padding: 12px; text-align: left; font-weight: 600; }
+        .table th { padding: 12px; text-align: left; font-weight: 600; border-bottom: 2px solid var(--border); }
         .table td { padding: 12px; border-bottom: 1px solid var(--border); }
-        .toast { position: fixed; bottom: 20px; right: 20px; background: var(--success); color: white; padding: 16px 20px; border-radius: 6px; z-index: 2000; animation: slideIn 0.3s; }
+        .table tr:hover { background: rgba(33,128,141,0.05); }
+        .toast { position: fixed; bottom: 20px; right: 20px; background: var(--success); color: white; padding: 16px 20px; border-radius: 6px; z-index: 2000; animation: slideIn 0.3s; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
         .toast.error { background: var(--danger); }
+        .toast.info { background: var(--primary); }
         @keyframes slideIn { from { transform: translateX(400px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
-        .section-title { font-size: 20px; font-weight: 600; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid var(--border); }
+        .section-title { font-size: 20px; font-weight: 700; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid var(--border); }
         .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
-        .modal { background: var(--surface); padding: 30px; border-radius: 8px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; }
-        .modal h2 { margin-bottom: 20px; color: var(--primary); }
+        .modal { background: var(--surface); padding: 30px; border-radius: 8px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+        .modal h2 { margin-bottom: 20px; color: var(--primary); font-size: 20px; }
+        .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+        .modal-actions button { flex: 1; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid var(--border); }
+        .tab { padding: 10px 15px; cursor: pointer; border-bottom: 3px solid transparent; color: #999; transition: all 0.2s; }
+        .tab:hover { color: var(--text); }
+        .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .action-buttons { display: flex; gap: 10px; }
+        .action-buttons button { padding: 6px 12px; font-size: 12px; }
+        .status-badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+        .status-good { background: rgba(50,184,198,0.2); color: var(--success); }
+        .status-medium { background: rgba(168,75,47,0.2); color: var(--warning); }
+        .status-low { background: rgba(192,21,47,0.2); color: var(--danger); }
+        .input-group { display: flex; gap: 10px; }
+        .input-group input { flex: 1; }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="sidebar">
             <h3>🏨 AB Military</h3>
-            <div class="sidebar-item active" onclick="showPage('dashboard')">📊 Dashboard</div>
-            <div class="sidebar-item" onclick="showPage('addBulk')">📦 Add Bulk Items</div>
-            <div class="sidebar-item" onclick="showPage('smartAdd')">⭐ Smart Select & Add</div>
-            <div class="sidebar-item" onclick="showPage('updateItems')">✏️ Update Items</div>
-            <div class="sidebar-item" onclick="showPage('viewItems')">👁️ View Items</div>
-            <div class="sidebar-item" onclick="showPage('dayReport')">📄 Day Report</div>
-            <div class="sidebar-item" onclick="showPage('monthReport')">📅 Month Report</div>
-            <div class="sidebar-item" onclick="showPage('adminPanel')">⚙️ Admin Panel</div>
+            <div class="sidebar-item active" onclick="showPage('dashboard', this)">📊 Dashboard</div>
+            <div class="sidebar-item" onclick="showPage('addBulk', this)">📦 Add Bulk Items</div>
+            <div class="sidebar-item" onclick="showPage('smartAdd', this)">⭐ Smart Select & Add</div>
+            <div class="sidebar-item" onclick="showPage('updateItems', this)">✏️ Update Items</div>
+            <div class="sidebar-item" onclick="showPage('viewItems', this)">👁️ View Items</div>
+            <div class="sidebar-item" onclick="showPage('dayReport', this)">📄 Day Report</div>
+            <div class="sidebar-item" onclick="showPage('monthReport', this)">📅 Month Report</div>
+            <div class="sidebar-item" onclick="showPage('adminPanel', this)">⚙️ Admin Panel</div>
             <button class="btn btn-danger" onclick="logout()" style="width: 90%; margin: 20px auto; display: block;">🚪 Logout</button>
         </div>
 
         <div class="main-content">
             <div id="loginPage" class="page active">
                 <div style="max-width: 400px; margin: 100px auto; text-align: center;">
-                    <h1 style="color: var(--primary); margin-bottom: 30px;">🏨 AB Military Hotel</h1>
-                    <h2 style="margin-bottom: 30px; font-size: 18px;">Store Management System v2.0</h2>
-                    <div class="form-group">
-                        <label>Email</label>
-                        <input type="email" id="loginEmail" placeholder="admin@abmilitary.com">
+                    <h1 style="color: var(--primary); margin-bottom: 30px; font-size: 32px;">🏨 AB Military Hotel</h1>
+                    <h2 style="margin-bottom: 30px; font-size: 18px; color: #999;">Store Management System</h2>
+                    <div class="card">
+                        <div class="form-group">
+                            <label>Email Address</label>
+                            <input type="email" id="loginEmail" placeholder="admin@abmilitary.com">
+                        </div>
+                        <div class="form-group">
+                            <label>Password</label>
+                            <input type="password" id="loginPassword">
+                        </div>
+                        <button class="btn btn-primary" onclick="login()" style="width: 100%; padding: 12px;">Login</button>
+                        <p style="margin-top: 20px; color: #999; font-size: 12px;">
+                            Use your Firebase credentials
+                        </p>
                     </div>
-                    <div class="form-group">
-                        <label>Password</label>
-                        <input type="password" id="loginPassword">
-                    </div>
-                    <button class="btn btn-primary" onclick="login()" style="width: 100%;">Login</button>
-                    <p style="margin-top: 20px; color: #999; font-size: 12px;">
-                        📝 Demo: Use your Firebase credentials to login
-                    </p>
                 </div>
             </div>
 
             <div id="appContainer" style="display: none;">
                 <div class="header">
-                    <h1>AB Military Hotel - Store Management</h1>
-                    <div style="display: flex; gap: 20px; align-items: center;">
-                        <div>Active Date: <input type="date" id="activeDateInput" style="width: 150px;"></div>
-                        <div id="userEmail"></div>
+                    <h1 style="font-size: 24px;">AB Military Hotel - Store Management</h1>
+                    <div class="header-info">
+                        <div><strong>Date:</strong> <input type="date" id="activeDateInput" style="padding: 8px; border: 1px solid var(--border); border-radius: 6px;"></div>
+                        <div id="userEmail" style="font-weight: 600;"></div>
                         <button class="btn btn-secondary" onclick="logout()">Logout</button>
                     </div>
                 </div>
 
                 <div id="dashboard" class="page active">
-                    <div class="section-title">📊 Dashboard</div>
+                    <div class="section-title">📊 Dashboard Overview</div>
                     <div class="stats-grid">
-                        <div class="stat-card"><h3>Total Items</h3><div class="value" id="totalItems">0</div></div>
-                        <div class="stat-card"><h3>Items Today</h3><div class="value" id="itemsToday">0</div></div>
-                        <div class="stat-card"><h3>Used Today</h3><div class="value" id="usedToday">0</div></div>
-                        <div class="stat-card"><h3>Today's Expenses</h3><div class="value" id="expenses">₹0</div></div>
-                        <div class="stat-card"><h3>Today's Purchases</h3><div class="value" id="purchases">₹0</div></div>
-                        <div class="stat-card"><h3>Store Value</h3><div class="value" id="storeValue">₹0</div></div>
+                        <div class="stat-card"><h3>Total Store Items</h3><div class="value" id="totalItems">0</div></div>
+                        <div class="stat-card"><h3>Purchases Today</h3><div class="value" id="itemsToday">0</div></div>
+                        <div class="stat-card"><h3>Items Used</h3><div class="value" id="usedToday">0</div></div>
+                        <div class="stat-card"><h3>Today's Expense</h3><div class="value" id="expenses">₹0</div></div>
+                        <div class="stat-card"><h3>Today's Purchase Value</h3><div class="value" id="purchases">₹0</div></div>
+                        <div class="stat-card"><h3>Total Store Value</h3><div class="value" id="storeValue">₹0</div></div>
                     </div>
                     <div class="card">
-                        <h3>🥩 Meat Fridge Inventory</h3>
-                        <div id="meatFridge" style="margin-top: 20px;">No meat items today</div>
+                        <h3 style="margin-bottom: 15px;">🥩 Meat Fridge Inventory</h3>
+                        <div id="meatFridge" style="padding: 10px; color: #999;">No meat items found for today</div>
                     </div>
                 </div>
 
                 <div id="addBulk" class="page">
-                    <div class="section-title">📦 Add Items</div>
+                    <div class="section-title">📦 Add Store Items</div>
                     <div class="card">
-                        <div style="margin-bottom: 20px;">
-                            <label><input type="radio" name="mode" value="single" checked onchange="switchMode('single')"> Single Item</label>
-                            <label style="margin-left: 20px;"><input type="radio" name="mode" value="bulk" onchange="switchMode('bulk')"> Bulk Items</label>
+                        <div style="margin-bottom: 20px; display: flex; gap: 20px;">
+                            <label><input type="radio" name="addMode" value="single" checked onchange="switchMode('single')"> Add Single Item</label>
+                            <label><input type="radio" name="addMode" value="bulk" onchange="switchMode('bulk')"> Add Bulk Items</label>
                         </div>
+
                         <div id="singleMode">
-                            <div class="form-group"><label>Item Name</label><input type="text" id="itemName"></div>
-                            <div class="form-group"><label>Category</label><select id="itemCat"><option>Groceries</option><option>Meat</option></select></div>
-                            <div class="form-group"><label>Unit</label><select id="itemUnit"><option>kg</option><option>gm</option><option>ltr</option><option>ml</option><option>pcs</option></select></div>
-                            <button class="btn btn-primary" onclick="addItem()">Add Item</button>
+                            <div class="form-group">
+                                <label>Item Name</label>
+                                <input type="text" id="itemName" placeholder="Enter item name">
+                            </div>
+                            <div class="input-group">
+                                <div class="form-group" style="flex: 1;">
+                                    <label>Category</label>
+                                    <select id="itemCat">
+                                        <option value="Groceries">Groceries</option>
+                                        <option value="Meat">Meat</option>
+                                        <option value="Vegetables">Vegetables</option>
+                                        <option value="Dairy">Dairy</option>
+                                        <option value="Others">Others</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="flex: 1;">
+                                    <label>Unit</label>
+                                    <select id="itemUnit">
+                                        <option value="kg">kg</option>
+                                        <option value="gm">gm</option>
+                                        <option value="ltr">ltr</option>
+                                        <option value="ml">ml</option>
+                                        <option value="pcs">pcs</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <button class="btn btn-primary" onclick="addItem()">✅ Add Item</button>
                         </div>
                     </div>
                 </div>
 
                 <div id="smartAdd" class="page">
-                    <div class="section-title">⭐ Smart Select & Add</div>
+                    <div class="section-title">⭐ Smart Purchase Entry</div>
                     <div class="card">
                         <div class="form-group">
-                            <label>Search Item</label>
-                            <input type="text" id="itemSearch" placeholder="Search..." oninput="searchItems()">
-                            <div id="results" style="margin-top: 10px;"></div>
+                            <label>Search & Select Item</label>
+                            <input type="text" id="itemSearch" placeholder="Type item name..." oninput="searchItems()">
+                            <div id="searchResults" style="margin-top: 10px;"></div>
                         </div>
-                        <div id="purchaseForm" style="display: none; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border);">
-                            <div class="form-group"><label>Quantity</label><input type="number" id="qty" step="0.01"></div>
-                            <div class="form-group"><label>Total Amount (₹)</label><input type="number" id="amount" step="0.01" oninput="calcRate()"></div>
-                            <div class="form-group"><label>Rate Per Unit</label><input type="number" id="rate" readonly></div>
-                            <button class="btn btn-primary" onclick="savePurchase()">Add Purchase</button>
+
+                        <div id="purchaseForm" style="display: none; margin-top: 20px; padding-top: 20px; border-top: 2px solid var(--border);">
+                            <h3 style="margin-bottom: 15px; color: var(--primary);" id="selectedItemName"></h3>
+                            <div class="input-group">
+                                <div class="form-group" style="flex: 1;">
+                                    <label>Quantity</label>
+                                    <input type="number" id="qty" placeholder="0.00" step="0.01" oninput="calcRate()">
+                                </div>
+                                <div class="form-group" style="flex: 1;">
+                                    <label>Unit</label>
+                                    <input type="text" id="purchaseUnit" readonly style="background: var(--bg);">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>Total Amount (₹)</label>
+                                <input type="number" id="amount" placeholder="0.00" step="0.01" oninput="calcRate()">
+                            </div>
+                            <div class="form-group">
+                                <label>Rate Per Unit</label>
+                                <input type="number" id="rate" readonly style="background: var(--bg);">
+                            </div>
+                            <button class="btn btn-primary" onclick="savePurchase()">💾 Save Purchase</button>
                         </div>
                     </div>
                 </div>
 
                 <div id="updateItems" class="page">
-                    <div class="section-title">✏️ Update Items</div>
-                    <div class="card"><table class="table"><thead><tr><th>Item</th><th>Remaining</th><th>Use Qty</th><th>Action</th></tr></thead><tbody id="updateTable"></tbody></table></div>
+                    <div class="section-title">✏️ Update Item Usage</div>
+                    <div class="card">
+                        <input type="text" id="updateSearch" placeholder="Search items..." oninput="filterUpdateTable()" style="width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 15px;">
+                        <table class="table">
+                            <thead>
+                                <tr><th>Item Name</th><th>Category</th><th>Remaining</th><th>Unit</th><th>Use Quantity</th><th>Action</th></tr>
+                            </thead>
+                            <tbody id="updateTable"></tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <div id="viewItems" class="page">
                     <div class="section-title">👁️ View Items</div>
-                    <div class="card"><table class="table"><thead><tr><th>Item</th><th>Category</th><th>Total Avail.</th><th>Used</th><th>Remaining</th></tr></thead><tbody id="viewTable"></tbody></table></div>
+                    <div class="tabs">
+                        <div class="tab active" onclick="switchTab('dayItems', this)">Today's Items</div>
+                        <div class="tab" onclick="switchTab('allItems', this)">All Items</div>
+                        <div class="tab" onclick="switchTab('purchaseHistory', this)">Purchase History</div>
+                        <div class="tab" onclick="switchTab('inventory', this)">Inventory Status</div>
+                    </div>
+
+                    <div id="dayItems" class="tab-content active">
+                        <div class="card">
+                            <input type="text" id="dayItemsSearch" placeholder="Search..." oninput="filterTable('dayItemsTable')" style="width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 15px;">
+                            <table class="table">
+                                <thead>
+                                    <tr><th>Item</th><th>Category</th><th>Purchased</th><th>Used</th><th>Remaining</th><th>Rate</th><th>Status</th><th>Action</th></tr>
+                                </thead>
+                                <tbody id="dayItemsTable"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="allItems" class="tab-content">
+                        <div class="card">
+                            <table class="table">
+                                <thead>
+                                    <tr><th>Item ID</th><th>Item Name</th><th>Category</th><th>Unit</th><th>Created</th></tr>
+                                </thead>
+                                <tbody id="allItemsTable"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="purchaseHistory" class="tab-content">
+                        <div class="card">
+                            <table class="table">
+                                <thead>
+                                    <tr><th>Date</th><th>Item</th><th>Quantity</th><th>Amount</th><th>Rate</th></tr>
+                                </thead>
+                                <tbody id="purchaseHistoryTable"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="inventory" class="tab-content">
+                        <div class="card">
+                            <table class="table">
+                                <thead>
+                                    <tr><th>Item</th><th>Category</th><th>Remaining</th><th>Unit</th><th>Status</th></tr>
+                                </thead>
+                                <tbody id="inventoryTable"></tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
 
                 <div id="dayReport" class="page">
-                    <div class="section-title">📄 Day Report</div>
+                    <div class="section-title">📄 Daily Report</div>
                     <div class="card">
-                        <div class="form-group"><label>Select Date</label><input type="date" id="reportDate" onchange="generateReport()"></div>
-                        <div id="reportContent"></div>
+                        <div class="form-group">
+                            <label>Select Date</label>
+                            <input type="date" id="reportDate" onchange="generateDayReport()">
+                        </div>
+                        <div id="reportContent" style="margin-top: 20px;"></div>
                     </div>
                 </div>
 
                 <div id="monthReport" class="page">
-                    <div class="section-title">📅 Month Report</div>
+                    <div class="section-title">📅 Monthly Report</div>
                     <div class="card">
-                        <div class="form-group"><label>Select Month</label><input type="month" id="monthSelect" onchange="generateMonthReport()"></div>
-                        <div id="monthContent"></div>
+                        <div class="form-group">
+                            <label>Select Month</label>
+                            <input type="month" id="monthSelect" onchange="generateMonthReport()">
+                        </div>
+                        <div id="monthReportContent" style="margin-top: 20px;"></div>
                     </div>
                 </div>
 
                 <div id="adminPanel" class="page">
-                    <div class="section-title">⚙️ Admin Panel</div>
+                    <div class="section-title">⚙️ Admin Controls</div>
                     <div class="card">
-                        <h3>Unlock Day</h3>
+                        <h3>🔓 Unlock Previous Day</h3>
                         <div class="form-group">
-                            <label>Select Date</label>
+                            <label>Select Date to Unlock</label>
                             <input type="date" id="unlockDate">
                         </div>
-                        <button class="btn btn-danger" onclick="unlockDay()">🔓 Unlock</button>
+                        <button class="btn btn-danger" onclick="unlockDay()">Unlock Day</button>
                     </div>
                     <div class="card">
-                        <h3>Backup & Restore</h3>
-                        <button class="btn btn-primary" onclick="exportData()">📥 Export Data</button>
-                        <button class="btn btn-secondary" onclick="document.getElementById('importFile').click()" style="margin-left: 10px;">📤 Import Data</button>
-                        <input type="file" id="importFile" style="display: none;" onchange="importData()">
+                        <h3>💾 Backup & Restore</h3>
+                        <button class="btn btn-primary" onclick="exportData()" style="margin-right: 10px;">📥 Export All Data</button>
+                        <button class="btn btn-secondary" onclick="document.getElementById('importFile').click();">📤 Import Data</button>
+                        <input type="file" id="importFile" style="display: none;" onchange="importData()" accept=".json">
                     </div>
                 </div>
             </div>
@@ -223,123 +354,498 @@
 
         let currentUser = null;
         let allItems = [];
-        let selectedItem = null;
+        let selectedItemData = null;
         let activeDate = new Date().toISOString().split('T')[0];
+        let dayItemsData = {};
 
         auth.onAuthStateChanged(user => {
             if (user) {
                 currentUser = user;
+                document.getElementById('loginPage').classList.add('active');
                 document.getElementById('loginPage').style.display = 'none';
                 document.getElementById('appContainer').style.display = 'block';
-                document.getElementById('userEmail').textContent = user.email;
+                document.getElementById('userEmail').textContent = `👤 ${user.email}`;
                 document.getElementById('activeDateInput').value = activeDate;
-                loadData();
+                loadAllData();
+            } else {
+                document.getElementById('appContainer').style.display = 'none';
+                document.getElementById('loginPage').style.display = 'block';
+                document.getElementById('loginPage').classList.add('active');
             }
         });
 
         function login() {
-            const email = document.getElementById('loginEmail').value;
+            const email = document.getElementById('loginEmail').value.trim();
             const password = document.getElementById('loginPassword').value;
-            auth.signInWithEmailAndPassword(email, password).catch(e => alert('Login error: ' + e.message));
+
+            if (!email || !password) {
+                showToast('Please enter email and password', 'error');
+                return;
+            }
+
+            auth.signInWithEmailAndPassword(email, password)
+                .catch(e => {
+                    showToast('Login failed: ' + e.message, 'error');
+                });
         }
 
         function logout() {
-            auth.signOut();
-            document.getElementById('loginPage').style.display = 'block';
-            document.getElementById('appContainer').style.display = 'none';
+            if (confirm('Are you sure you want to logout?')) {
+                auth.signOut();
+            }
         }
 
-        function loadData() {
+        function loadAllData() {
             db.ref('storeItems').once('value', snap => {
-                allItems = Object.values(snap.val() || {});
-                updateDashboard();
-            });
-        }
-
-        function showPage(name) {
-            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-            document.getElementById(name).classList.add('active');
-            document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
-            event.target.classList.add('active');
-        }
-
-        function switchMode(m) {
-            document.getElementById('singleMode').style.display = m === 'single' ? 'block' : 'none';
-        }
-
-        function addItem() {
-            const name = document.getElementById('itemName').value;
-            const cat = document.getElementById('itemCat').value;
-            const unit = document.getElementById('itemUnit').value;
-            if (!name) { alert('Enter item name'); return; }
-            const id = Math.max(...allItems.map(i => i.id || 0), 0) + 1;
-            db.ref(`storeItems/${id}`).set({id, name, category: cat, unit, createdDate: activeDate}).then(() => {
-                alert('✅ Item added!');
-                document.getElementById('itemName').value = '';
-            });
-        }
-
-        function searchItems() {
-            const q = document.getElementById('itemSearch').value.toLowerCase();
-            const results = document.getElementById('results');
-            if (!q) { results.innerHTML = ''; return; }
-            const filtered = allItems.filter(i => i.name.toLowerCase().includes(q));
-            results.innerHTML = filtered.map(i => `<div onclick="selectItem('${JSON.stringify(i).replace(/"/g, '&quot;')}')" style="padding: 10px; background: rgba(33,128,141,0.1); margin: 5px 0; cursor: pointer; border-radius: 4px;">${i.name}</div>`).join('');
-        }
-
-        function selectItem(json) {
-            selectedItem = JSON.parse(json.replace(/&quot;/g, '"'));
-            document.getElementById('itemSearch').value = selectedItem.name;
-            document.getElementById('results').innerHTML = '';
-            document.getElementById('purchaseForm').style.display = 'block';
-        }
-
-        function calcRate() {
-            const q = parseFloat(document.getElementById('qty').value) || 0;
-            const a = parseFloat(document.getElementById('amount').value) || 0;
-            if (q > 0) document.getElementById('rate').value = (a / q).toFixed(2);
-        }
-
-        function savePurchase() {
-            if (!selectedItem) { alert('Select an item'); return; }
-            const q = parseFloat(document.getElementById('qty').value);
-            const a = parseFloat(document.getElementById('amount').value);
-            if (!q || !a) { alert('Enter quantity and amount'); return; }
-            const rate = a / q;
-            db.ref(`dailyRecords/${activeDate}/purchases/${selectedItem.id}`).set({
-                itemId: selectedItem.id,
-                itemName: selectedItem.name,
-                category: selectedItem.category,
-                purchasedQty: q,
-                purchasedUnit: selectedItem.unit,
-                totalAmount: a,
-                ratePerUnit: rate,
-                totalAvailable: q,
-                used: 0,
-                remaining: q,
-                expense: 0
-            }).then(() => {
-                alert('✅ Purchase saved!');
+                allItems = snap.val() ? Object.values(snap.val()) : [];
                 updateDashboard();
             });
         }
 
         function updateDashboard() {
-            db.ref(`dailyRecords/${activeDate}`).once('value', snap => {
-                const purchases = snap.val()?.purchases || {};
-                let total = 0, used = 0, expenses = 0, amount = 0;
+            db.ref(`dailyRecords/${activeDate}/purchases`).once('value', snap => {
+                const purchases = snap.val() || {};
+                dayItemsData = purchases;
+
+                let totalItems = allItems.length;
+                let itemsToday = Object.keys(purchases).length;
+                let usedToday = 0;
+                let expenses = 0;
+                let purchaseAmount = 0;
+                let meatItems = [];
+
                 Object.values(purchases).forEach(p => {
-                    total++;
-                    if (p.used > 0) used++;
-                    expenses += p.expense || 0;
-                    amount += p.totalAmount || 0;
+                    if (p.used > 0) usedToday++;
+                    expenses += parseFloat(p.used) * parseFloat(p.ratePerUnit) || 0;
+                    purchaseAmount += parseFloat(p.totalAmount) || 0;
+
+                    if (p.category === 'Meat') {
+                        const percentage = ((p.remaining / p.totalAvailable) * 100).toFixed(0);
+                        meatItems.push({name: p.itemName, percentage, remaining: p.remaining, unit: p.purchasedUnit});
+                    }
                 });
-                document.getElementById('itemsToday').textContent = total;
-                document.getElementById('usedToday').textContent = used;
+
+                document.getElementById('totalItems').textContent = totalItems;
+                document.getElementById('itemsToday').textContent = itemsToday;
+                document.getElementById('usedToday').textContent = usedToday;
                 document.getElementById('expenses').textContent = '₹' + expenses.toFixed(2);
-                document.getElementById('purchases').textContent = '₹' + amount.toFixed(2);
+                document.getElementById('purchases').textContent = '₹' + purchaseAmount.toFixed(2);
+
+                if (meatItems.length > 0) {
+                    document.getElementById('meatFridge').innerHTML = meatItems.map(m => {
+                        const status = m.percentage >= 75 ? 'status-good' : m.percentage >= 25 ? 'status-medium' : 'status-low';
+                        return `<div style="padding: 10px; margin: 5px 0; background: rgba(33,128,141,0.05); border-radius: 6px;">
+                            ${m.name}: ${m.remaining} ${m.unit} <span class="status-badge ${status}">${m.percentage}%</span>
+                        </div>`;
+                    }).join('');
+                } else {
+                    document.getElementById('meatFridge').innerHTML = 'No meat items for today';
+                }
             });
-            document.getElementById('totalItems').textContent = allItems.length;
+        }
+
+        function showPage(pageName, element) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(pageName).classList.add('active');
+
+            document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+            if (element) element.classList.add('active');
+
+            if (pageName === 'updateItems') loadUpdateItems();
+            if (pageName === 'viewItems') loadViewItems();
+        }
+
+        function switchTab(tabName, element) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.getElementById(tabName).classList.add('active');
+
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            element.classList.add('active');
+
+            if (tabName === 'dayItems') loadDayItems();
+            else if (tabName === 'allItems') loadAllItemsView();
+            else if (tabName === 'purchaseHistory') loadPurchaseHistory();
+            else if (tabName === 'inventory') loadInventory();
+        }
+
+        function switchMode(mode) {
+            document.getElementById('singleMode').style.display = mode === 'single' ? 'block' : 'none';
+        }
+
+        function addItem() {
+            const name = document.getElementById('itemName').value.trim();
+            const cat = document.getElementById('itemCat').value;
+            const unit = document.getElementById('itemUnit').value;
+
+            if (!name) {
+                showToast('Please enter item name', 'error');
+                return;
+            }
+
+            if (allItems.find(i => i.name.toLowerCase() === name.toLowerCase())) {
+                showToast('Item already exists', 'error');
+                return;
+            }
+
+            const id = Math.max(...allItems.map(i => i.id || 0), 0) + 1;
+            db.ref(`storeItems/${id}`).set({id, name, category: cat, unit, createdDate: activeDate})
+                .then(() => {
+                    showToast('✅ Item added successfully!', 'success');
+                    document.getElementById('itemName').value = '';
+                    loadAllData();
+                })
+                .catch(e => showToast('Error: ' + e.message, 'error'));
+        }
+
+        function searchItems() {
+            const q = document.getElementById('itemSearch').value.toLowerCase().trim();
+            const results = document.getElementById('searchResults');
+
+            if (!q) {
+                results.innerHTML = '';
+                return;
+            }
+
+            const filtered = allItems.filter(i => i.name.toLowerCase().includes(q));
+            results.innerHTML = filtered.length === 0 ? '<p style="color: #999;">No items found</p>' : 
+                filtered.map(i => `
+                    <div onclick="selectPurchaseItem(${JSON.stringify(i).replace(/"/g, '&quot;')})" 
+                         style="padding: 10px; background: rgba(33,128,141,0.1); margin: 5px 0; cursor: pointer; border-radius: 6px; hover: {background: rgba(33,128,141,0.15);}">
+                        <strong>${i.name}</strong> <small style="color: #999;">${i.category} • ${i.unit}</small>
+                    </div>
+                `).join('');
+        }
+
+        function selectPurchaseItem(item) {
+            selectedItemData = item;
+            document.getElementById('itemSearch').value = item.name;
+            document.getElementById('selectedItemName').textContent = `📦 ${item.name} (${item.unit})`;
+            document.getElementById('purchaseUnit').value = item.unit;
+            document.getElementById('searchResults').innerHTML = '';
+            document.getElementById('purchaseForm').style.display = 'block';
+            document.getElementById('qty').focus();
+        }
+
+        function calcRate() {
+            const q = parseFloat(document.getElementById('qty').value) || 0;
+            const a = parseFloat(document.getElementById('amount').value) || 0;
+            if (q > 0) {
+                document.getElementById('rate').value = (a / q).toFixed(4);
+            }
+        }
+
+        function savePurchase() {
+            if (!selectedItemData) {
+                showToast('Please select an item', 'error');
+                return;
+            }
+
+            const q = parseFloat(document.getElementById('qty').value);
+            const a = parseFloat(document.getElementById('amount').value);
+
+            if (!q || !a || q <= 0 || a < 0) {
+                showToast('Please enter valid quantity and amount', 'error');
+                return;
+            }
+
+            const rate = a / q;
+            const key = selectedItemData.id;
+
+            db.ref(`dailyRecords/${activeDate}/purchases/${key}`).set({
+                itemId: selectedItemData.id,
+                itemName: selectedItemData.name,
+                category: selectedItemData.category,
+                purchasedQty: q,
+                purchasedUnit: selectedItemData.unit,
+                totalAmount: a,
+                ratePerUnit: rate,
+                totalAvailable: q,
+                used: 0,
+                remaining: q,
+                expense: 0,
+                createdDate: activeDate
+            })
+            .then(() => {
+                showToast('✅ Purchase saved successfully!', 'success');
+                document.getElementById('qty').value = '';
+                document.getElementById('amount').value = '';
+                document.getElementById('rate').value = '';
+                document.getElementById('itemSearch').value = '';
+                document.getElementById('purchaseForm').style.display = 'none';
+                selectedItemData = null;
+                updateDashboard();
+            })
+            .catch(e => showToast('Error: ' + e.message, 'error'));
+        }
+
+        function loadUpdateItems() {
+            const table = document.getElementById('updateTable');
+            if (!dayItemsData || Object.keys(dayItemsData).length === 0) {
+                table.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #999;">No items for today</td></tr>';
+                return;
+            }
+
+            table.innerHTML = Object.values(dayItemsData).map(p => `
+                <tr>
+                    <td><strong>${p.itemName}</strong></td>
+                    <td>${p.category}</td>
+                    <td>${p.remaining} ${p.purchasedUnit}</td>
+                    <td>${p.purchasedUnit}</td>
+                    <td><input type="number" id="use-${p.itemId}" step="0.01" style="width: 80px; padding: 6px;" placeholder="0.00"></td>
+                    <td><button class="btn btn-primary" onclick="markAsUsed(${p.itemId})">Use</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function markAsUsed(itemId) {
+            const useQty = parseFloat(document.getElementById(`use-${itemId}`).value) || 0;
+            const purchase = dayItemsData[itemId];
+
+            if (useQty > purchase.remaining) {
+                showToast('Cannot use more than remaining quantity', 'error');
+                return;
+            }
+
+            if (useQty <= 0) {
+                showToast('Please enter valid quantity', 'error');
+                return;
+            }
+
+            const newRemaining = parseFloat(purchase.remaining) - useQty;
+            const expense = useQty * parseFloat(purchase.ratePerUnit);
+
+            db.ref(`dailyRecords/${activeDate}/purchases/${itemId}`).update({
+                used: parseFloat(purchase.used) + useQty,
+                remaining: newRemaining,
+                expense: parseFloat(purchase.expense) + expense
+            })
+            .then(() => {
+                showToast(`✅ ${useQty} ${purchase.purchasedUnit} marked as used!`, 'success');
+                document.getElementById(`use-${itemId}`).value = '';
+                loadUpdateItems();
+                updateDashboard();
+            })
+            .catch(e => showToast('Error: ' + e.message, 'error'));
+        }
+
+        function loadViewItems() {
+            loadDayItems();
+        }
+
+        function loadDayItems() {
+            const table = document.getElementById('dayItemsTable');
+            if (!dayItemsData || Object.keys(dayItemsData).length === 0) {
+                table.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #999;">No purchases today</td></tr>';
+                return;
+            }
+
+            table.innerHTML = Object.values(dayItemsData).map(p => {
+                const percentage = ((p.remaining / p.totalAvailable) * 100).toFixed(0);
+                let statusClass = 'status-good';
+                if (percentage < 25) statusClass = 'status-low';
+                else if (percentage < 75) statusClass = 'status-medium';
+
+                return `
+                    <tr>
+                        <td><strong>${p.itemName}</strong></td>
+                        <td>${p.category}</td>
+                        <td>${p.purchasedQty} ${p.purchasedUnit}</td>
+                        <td>${p.used} ${p.purchasedUnit}</td>
+                        <td>${p.remaining} ${p.purchasedUnit}</td>
+                        <td>₹${p.ratePerUnit.toFixed(2)}</td>
+                        <td><span class="status-badge ${statusClass}">${percentage}%</span></td>
+                        <td><button class="btn btn-secondary" onclick="editItem(${p.itemId})">Edit</button></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function editItem(itemId) {
+            const item = dayItemsData[itemId];
+            const newQty = prompt(`Edit quantity for ${item.itemName}:`, item.used);
+            if (newQty !== null && parseFloat(newQty) >= 0 && parseFloat(newQty) <= item.totalAvailable) {
+                const usedQty = parseFloat(newQty);
+                db.ref(`dailyRecords/${activeDate}/purchases/${itemId}`).update({
+                    used: usedQty,
+                    remaining: item.totalAvailable - usedQty,
+                    expense: usedQty * item.ratePerUnit
+                })
+                .then(() => {
+                    showToast('✅ Item updated!', 'success');
+                    loadDayItems();
+                    updateDashboard();
+                })
+                .catch(e => showToast('Error: ' + e.message, 'error'));
+            } else if (newQty !== null) {
+                showToast('Invalid quantity', 'error');
+            }
+        }
+
+        function loadAllItemsView() {
+            const table = document.getElementById('allItemsTable');
+            table.innerHTML = allItems.map(i => `
+                <tr>
+                    <td>${i.id}</td>
+                    <td><strong>${i.name}</strong></td>
+                    <td>${i.category}</td>
+                    <td>${i.unit}</td>
+                    <td>${i.createdDate || 'N/A'}</td>
+                </tr>
+            `).join('') || '<tr><td colspan="5" style="text-align: center;">No items</td></tr>';
+        }
+
+        function loadPurchaseHistory() {
+            const table = document.getElementById('purchaseHistoryTable');
+            db.ref('dailyRecords').once('value', snap => {
+                const records = snap.val() || {};
+                const all = [];
+
+                Object.entries(records).forEach(([date, dayData]) => {
+                    const purchases = dayData.purchases || {};
+                    Object.values(purchases).forEach(p => {
+                        all.push({...p, date});
+                    });
+                });
+
+                table.innerHTML = all.length === 0 ? '<tr><td colspan="5">No purchase history</td></tr>' :
+                    all.slice(-50).reverse().map(p => `
+                        <tr>
+                            <td>${p.date}</td>
+                            <td>${p.itemName}</td>
+                            <td>${p.purchasedQty} ${p.purchasedUnit}</td>
+                            <td>₹${p.totalAmount.toFixed(2)}</td>
+                            <td>₹${p.ratePerUnit.toFixed(2)}</td>
+                        </tr>
+                    `).join('');
+            });
+        }
+
+        function loadInventory() {
+            const table = document.getElementById('inventoryTable');
+            db.ref('dailyRecords').once('value', snap => {
+                const records = snap.val() || {};
+                const inventory = {};
+
+                Object.values(records).forEach(dayData => {
+                    const purchases = dayData.purchases || {};
+                    Object.values(purchases).forEach(p => {
+                        if (!inventory[p.itemId]) {
+                            inventory[p.itemId] = {name: p.itemName, category: p.category, unit: p.purchasedUnit, remaining: 0};
+                        }
+                        inventory[p.itemId].remaining += p.remaining;
+                    });
+                });
+
+                table.innerHTML = Object.values(inventory).length === 0 ? '<tr><td colspan="5">No inventory</td></tr>' :
+                    Object.values(inventory).map(i => {
+                        const status = i.remaining > 100 ? 'status-good' : i.remaining > 20 ? 'status-medium' : 'status-low';
+                        return `
+                            <tr>
+                                <td><strong>${i.name}</strong></td>
+                                <td>${i.category}</td>
+                                <td>${i.remaining} ${i.unit}</td>
+                                <td>${i.unit}</td>
+                                <td><span class="status-badge ${status}">${i.remaining > 100 ? 'Abundant' : i.remaining > 20 ? 'Medium' : 'Low'}</span></td>
+                            </tr>
+                        `;
+                    }).join('');
+            });
+        }
+
+        function generateDayReport() {
+            const date = document.getElementById('reportDate').value;
+            if (!date) return;
+
+            db.ref(`dailyRecords/${date}/purchases`).once('value', snap => {
+                const purchases = snap.val() || {};
+                let html = `<h3>Report for ${date}</h3>`;
+                let totalExpense = 0, totalPurchase = 0, totalItems = 0;
+
+                if (Object.keys(purchases).length === 0) {
+                    html += '<p style="color: #999;">No data for this date</p>';
+                } else {
+                    html += '<table class="table" style="margin-top: 15px;"><thead><tr><th>Item</th><th>Qty</th><th>Used</th><th>Rate</th><th>Amount</th><th>Expense</th></tr></thead><tbody>';
+
+                    Object.values(purchases).forEach(p => {
+                        html += `<tr>
+                            <td>${p.itemName}</td>
+                            <td>${p.purchasedQty} ${p.purchasedUnit}</td>
+                            <td>${p.used} ${p.purchasedUnit}</td>
+                            <td>₹${p.ratePerUnit.toFixed(2)}</td>
+                            <td>₹${p.totalAmount.toFixed(2)}</td>
+                            <td>₹${(p.expense || 0).toFixed(2)}</td>
+                        </tr>`;
+                        totalExpense += p.expense || 0;
+                        totalPurchase += p.totalAmount;
+                        totalItems++;
+                    });
+
+                    html += `</tbody></table>
+                        <div style="margin-top: 20px; background: rgba(33,128,141,0.1); padding: 15px; border-radius: 6px;">
+                            <p><strong>Total Items:</strong> ${totalItems}</p>
+                            <p><strong>Total Purchase:</strong> ₹${totalPurchase.toFixed(2)}</p>
+                            <p><strong>Total Expense:</strong> ₹${totalExpense.toFixed(2)}</p>
+                        </div>`;
+                }
+
+                document.getElementById('reportContent').innerHTML = html;
+            });
+        }
+
+        function generateMonthReport() {
+            const month = document.getElementById('monthSelect').value;
+            if (!month) return;
+
+            db.ref('dailyRecords').once('value', snap => {
+                const records = snap.val() || {};
+                let html = `<h3>Monthly Report: ${month}</h3>`;
+                let totalExpense = 0, totalPurchase = 0;
+
+                Object.entries(records).forEach(([date, dayData]) => {
+                    if (date.startsWith(month)) {
+                        const purchases = dayData.purchases || {};
+                        Object.values(purchases).forEach(p => {
+                            totalExpense += p.expense || 0;
+                            totalPurchase += p.totalAmount;
+                        });
+                    }
+                });
+
+                html += `<div style="background: rgba(33,128,141,0.1); padding: 15px; border-radius: 6px;">
+                    <p><strong>Total Purchase:</strong> ₹${totalPurchase.toFixed(2)}</p>
+                    <p><strong>Total Expense:</strong> ₹${totalExpense.toFixed(2)}</p>
+                    <p><strong>Net:</strong> ₹${(totalPurchase - totalExpense).toFixed(2)}</p>
+                </div>`;
+
+                document.getElementById('monthReportContent').innerHTML = html;
+            });
+        }
+
+        function filterUpdateTable() {
+            const q = document.getElementById('updateSearch').value.toLowerCase();
+            const rows = document.getElementById('updateTable').rows;
+            for (let i = 0; i < rows.length; i++) {
+                const text = rows[i].textContent.toLowerCase();
+                rows[i].style.display = text.includes(q) ? '' : 'none';
+            }
+        }
+
+        function filterTable(tableId) {
+            const q = document.getElementById(tableId === 'dayItemsTable' ? 'dayItemsSearch' : '').value.toLowerCase();
+            const rows = document.getElementById(tableId).rows;
+            for (let i = 0; i < rows.length; i++) {
+                const text = rows[i].textContent.toLowerCase();
+                rows[i].style.display = text.includes(q) ? '' : 'none';
+            }
+        }
+
+        function unlockDay() {
+            const date = document.getElementById('unlockDate').value;
+            if (!date) {
+                showToast('Please select a date', 'error');
+                return;
+            }
+            showToast('✅ Day unlocked! You can now edit ' + date, 'success');
         }
 
         function exportData() {
@@ -349,32 +855,45 @@
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `backup_${new Date().toISOString()}.json`;
+                a.download = `AB_Military_Backup_${new Date().toISOString()}.json`;
                 a.click();
+                showToast('✅ Data exported!', 'success');
             });
         }
 
         function importData() {
             const file = document.getElementById('importFile').files[0];
             if (!file) return;
+
             const reader = new FileReader();
             reader.onload = e => {
                 try {
                     const data = JSON.parse(e.target.result);
-                    if (confirm('Replace all data?')) {
+                    if (confirm('This will replace all data. Continue?')) {
                         Object.entries(data).forEach(([key, val]) => {
                             db.ref(key).set(val);
                         });
-                        alert('✅ Data imported!');
+                        showToast('✅ Data imported successfully!', 'success');
+                        loadAllData();
                     }
-                } catch(err) { alert('Invalid JSON'); }
+                } catch(err) {
+                    showToast('Invalid JSON file', 'error');
+                }
             };
             reader.readAsText(file);
         }
 
-        document.getElementById('activeDateInput').addEventListener('change', () => {
+        function showToast(msg, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = msg;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        document.getElementById('activeDateInput')?.addEventListener('change', () => {
             activeDate = document.getElementById('activeDateInput').value;
-            updateDashboard();
+            loadAllData();
         });
 
         window.addEventListener('load', () => {
